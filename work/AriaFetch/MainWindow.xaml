@@ -130,12 +130,12 @@
     </DataTemplate>
   </Window.Resources>
   <Border CornerRadius="14" BorderBrush="{DynamicResource HeaderBg}" BorderThickness="1" Background="{DynamicResource PhotoBackground}" ClipToBounds="True">
-    <Grid Margin="12,12,16,14">
+    <Grid Margin="12,36,16,14">
       <Grid.ColumnDefinitions><ColumnDefinition Width="18*"/><ColumnDefinition Width="78*"/><ColumnDefinition Width="4*"/></Grid.ColumnDefinitions>
       <Grid.RowDefinitions><RowDefinition Height="84*"/><RowDefinition Height="16*"/></Grid.RowDefinitions>
-      <Viewbox Grid.Column="0" Stretch="Uniform" StretchDirection="DownOnly" Margin="4,24,12,0" VerticalAlignment="Top">
+      <Viewbox Grid.Column="0" Stretch="Uniform" StretchDirection="DownOnly" Margin="4,0,12,0" VerticalAlignment="Top">
         <StackPanel>
-          <Border Width="152" Height="152" CornerRadius="21" BorderBrush="White" BorderThickness="2"><Border.Background><ImageBrush ImageSource="Assets/ryuu-mascot.png" Stretch="UniformToFill"/></Border.Background></Border>
+          <Border x:Name="BrandMascot" Width="152" Height="152" CornerRadius="21" BorderBrush="White" BorderThickness="2"><Border.Background><ImageBrush ImageSource="Assets/ryuu-mascot.png" Stretch="UniformToFill"/></Border.Background></Border>
           <TextBlock Text="RDM" FontFamily="Georgia" FontStyle="Italic" FontWeight="Bold" FontSize="42" Foreground="#263C6E" HorizontalAlignment="Center"/>
           <TextBlock Text="Ryuu Download Manager" HorizontalAlignment="Center" Foreground="#192C51"/>
         </StackPanel>

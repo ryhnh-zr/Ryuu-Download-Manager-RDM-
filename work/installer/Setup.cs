@@ -9,7 +9,7 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyFileVersion("1.5.4.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.5.0")]
 
 internal sealed class SetupButton : Button
 {
@@ -374,7 +374,7 @@ internal sealed class SetupForm : Form
         {
             string uninstaller = Path.Combine(installDirectory, "Uninstall.exe");
             key.SetValue("DisplayName", AppDisplayName);
-            key.SetValue("DisplayVersion", "1.5.4");
+            key.SetValue("DisplayVersion", "1.5.5");
             key.SetValue("Publisher", "Ryuu");
             key.SetValue("InstallLocation", installDirectory);
             key.SetValue("DisplayIcon", Path.Combine(installDirectory, "RDM.exe"));

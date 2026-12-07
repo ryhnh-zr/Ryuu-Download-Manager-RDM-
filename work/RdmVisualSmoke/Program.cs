@@ -39,6 +39,8 @@ internal static class Program
                 var header = (FrameworkElement)window.FindName("TitleBar");
                 var workspace = (Grid)window.FindName("WorkspaceRoot");
                 var headerOrigin = header.TranslatePoint(new Point(), window);
+                var mascot = (FrameworkElement)window.FindName("BrandMascot");
+                Require(Math.Abs(headerOrigin.Y - mascot.TranslatePoint(new Point(), window).Y) <= 1, "panel and dragon share the same top edge at " + size);
                 var contentOrigin = workspace.TranslatePoint(new Point(), window);
                 Require(Math.Abs(header.ActualWidth - workspace.ActualWidth) < 1 &&
                     Math.Abs(headerOrigin.X - contentOrigin.X) < 1 &&

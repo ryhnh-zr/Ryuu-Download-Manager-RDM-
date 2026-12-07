@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <AssemblyName>RDM</AssemblyName><Version>1.5.1</Version>
+    <DefineConstants>$(DefineConstants);RDM_DESKTOP</DefineConstants>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes><PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
+    <Compile Include="../AriaFetch/DownloadJob.cs;../AriaFetch/DownloadManager.cs;../AriaFetch/DownloadInfrastructure.cs;../AriaFetch/AccelerationPolicy.cs;../AriaFetch/UiText.cs" />
+    <AvaloniaResource Include="../AriaFetch/Assets/**/*" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="../AriaFetch/Assets/Fonts/OFL.txt;../AriaFetch/Assets/Icons/ATTRIBUTION.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
+

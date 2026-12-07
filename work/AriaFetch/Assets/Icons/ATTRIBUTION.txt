@@ -1,0 +1,21 @@
+RDM bundled icon attribution
+
+The following SVG Repo assets are from the “Solar Broken Line Icons” set by Solar Icons and are released under the Creative Commons Attribution 4.0 International license (CC BY 4.0):
+
+- Download Twice Square — https://www.svgrepo.com/svg/528954/download-twice-square
+- Clock Square — https://www.svgrepo.com/svg/529494/clock-square
+- Info Circle — https://www.svgrepo.com/svg/529031/info-circle
+- Add Circle — https://www.svgrepo.com/svg/528832/add-circle
+- Pause — https://www.svgrepo.com/svg/529129/pause
+- Archive Check — https://www.svgrepo.com/svg/528843/archive-check
+- Folder — https://www.svgrepo.com/svg/529608/folder
+- Refresh Circle — https://www.svgrepo.com/svg/529802/refresh-circle
+
+License: https://creativecommons.org/licenses/by/4.0/
+The original SVG files are included here. Their path data is adapted into WPF Geometry resources in MainWindow.xaml; RDM applies its own theme colors and display sizes.
+
+The following icons were downloaded from SVG Repo and are available under CC0 1.0 Universal. Attribution is not required; source links are retained for provenance:
+- Cogwheel Outline — https://www.svgrepo.com/svg/174697/cogwheel-outline
+- Play Triangle Outline — https://www.svgrepo.com/svg/15769/play-triangle-outline
+
+RDM renders the complete gear in a filled style. It simplifies the play outline to one solid right-pointing triangle so the action remains recognizable at small sizes.

@@ -1,0 +1,39 @@
+name: Desktop smoke tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and test a local transfer
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y xvfb libice6 libsm6 libfontconfig1
+            rid=linux-x64
+            launch=(xvfb-run -a)
+          else
+            case "$(uname -m)" in arm64) rid=osx-arm64;; *) rid=osx-x64;; esac
+            launch=()
+          fi
+          dotnet publish work/RdmDesktop -c Release -r "$rid" --self-contained true -o "$RUNNER_TEMP/app"
+          export ARIAFETCH_DATA_DIR="$RUNNER_TEMP/state"
+          export ARIAFETCH_DOWNLOAD_DIR="$RUNNER_TEMP/downloads"
+          mkdir "$RUNNER_TEMP/fixture"
+          echo "RDM: local transfer verification" > "$RUNNER_TEMP/fixture/sample.txt"
+          python3 -m http.server 18791 --bind 127.0.0.1 --directory "$RUNNER_TEMP/fixture" > "$RUNNER_TEMP/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:18791/sample.txt > /dev/null
+          "${launch[@]}" "$RUNNER_TEMP/app/RDM" --smoke-test http://127.0.0.1:18791/sample.txt "$RUNNER_TEMP/fixture/sample.txt"
+          cmp "$RUNNER_TEMP/fixture/sample.txt" "$ARIAFETCH_DOWNLOAD_DIR/sample.txt"

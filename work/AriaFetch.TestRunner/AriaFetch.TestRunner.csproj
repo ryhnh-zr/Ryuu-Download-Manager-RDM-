@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\AriaFetch\DownloadJob.cs" Link="DownloadJob.cs" />
+    <Compile Include="..\AriaFetch\DownloadManager.cs" Link="DownloadManager.cs" />
+    <Compile Include="..\AriaFetch\UiText.cs" Link="UiText.cs" />
+    <Compile Include="..\AriaFetch\DownloadInfrastructure.cs" Link="DownloadInfrastructure.cs" />
+    <Compile Include="..\AriaFetch\AccelerationPolicy.cs" Link="AccelerationPolicy.cs" />
+  </ItemGroup>
+</Project>

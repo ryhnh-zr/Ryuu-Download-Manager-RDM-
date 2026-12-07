@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.dotnet-cli/
+**/qa-data/
+outputs/
+work/installer/publish/
+work/installer/nuget-packages/
+work/installer/source-staging/
+work/installer/RDM.Payload.zip

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -9,7 +9,7 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyFileVersion("1.5.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.2.0")]
 
 internal sealed class SetupForm : Form
 {
@@ -28,14 +28,24 @@ internal sealed class SetupForm : Form
     private readonly PrivateFontCollection embeddedFonts = new PrivateFontCollection();
     private FontFamily appFontFamily;
     private readonly Image mascotImage;
-    private bool isEnglish;
+    private static readonly string[][] Languages = {
+        "فارسی|زبان|نصب|لغو|نصب برای حساب فعلی ویندوز انجام می‌شود. دسترسی مدیر لازم نیست. صف و فایل‌های دانلودشده پس از حذف برنامه حفظ می‌شوند.|مسیر نصب|ساخت میان‌بر روی دسکتاپ|ابتدا RDM را ببندید و دوباره نصب را اجرا کنید.|نصب کامل شد. برنامه اجرا شود؟|نصب انجام نشد. فضای آزاد و دسترسی پوشه را بررسی کنید.".Split('|'),
+        "English|Language|Install|Cancel|Installs for the current Windows account without administrator rights. Uninstalling preserves the queue and downloaded files.|Install location|Create a desktop shortcut|Close RDM and run setup again.|Installation complete. Start RDM now?|Installation failed. Check free space and folder permissions.".Split('|'),
+        "العربية|اللغة|تثبيت|إلغاء|يتم التثبيت لحساب Windows الحالي دون صلاحيات المسؤول. تبقى قائمة الانتظار والملفات عند إزالة التطبيق.|مسار التثبيت|إنشاء اختصار على سطح المكتب|أغلق RDM وأعد تشغيل المثبت.|اكتمل التثبيت. هل تريد تشغيل RDM؟|فشل التثبيت. تحقق من المساحة وأذونات المجلد.".Split('|'),
+        "Español|Idioma|Instalar|Cancelar|Se instala para el usuario actual sin permisos de administrador. Al desinstalar se conservan la cola y los archivos descargados.|Carpeta de instalación|Crear un acceso directo en el escritorio|Cierra RDM y vuelve a ejecutar el instalador.|Instalación completada. ¿Abrir RDM?|Error de instalación. Comprueba el espacio y los permisos.".Split('|'),
+        "Français|Langue|Installer|Annuler|Installation pour le compte Windows actuel sans droits administrateur. La désinstallation conserve la file et les fichiers téléchargés.|Dossier d’installation|Créer un raccourci sur le bureau|Fermez RDM et relancez le programme d’installation.|Installation terminée. Ouvrir RDM maintenant ?|Échec de l’installation. Vérifiez l’espace libre et les autorisations.".Split('|'),
+        "简体中文|语言|安装|取消|仅为当前 Windows 用户安装，无需管理员权限。卸载后将保留下载队列和文件。|安装位置|创建桌面快捷方式|请关闭 RDM，然后重新运行安装程序。|安装完成。现在启动 RDM 吗？|安装失败。请检查可用空间和文件夹权限。".Split('|'),
+        "日本語|言語|インストール|キャンセル|管理者権限を使わずに現在のユーザー用にインストールします。アンインストールしてもキューとファイルは保持されます。|インストール先|デスクトップにショートカットを作成|RDM を閉じてからインストーラーを再実行してください。|インストールが完了しました。RDM を起動しますか？|インストールに失敗しました。空き容量と権限を確認してください。".Split('|'),
+        "한국어|언어|설치|취소|관리자 권한 없이 현재 Windows 계정에 설치합니다. 제거해도 대기열과 다운로드한 파일은 유지됩니다.|설치 위치|바탕 화면 바로 가기 만들기|RDM을 닫고 설치 프로그램을 다시 실행하세요.|설치가 완료되었습니다. RDM을 실행할까요?|설치에 실패했습니다. 여유 공간과 폴더 권한을 확인하세요.".Split('|'),
+    };
+    private string[] Words { get { return Languages[languageSelector.SelectedIndex]; } }
+    private bool Rtl { get { return languageSelector.SelectedIndex == 0 || languageSelector.SelectedIndex == 2; } }
 
     public SetupForm()
     {
         Text = "نصب RDM • Ryuu Download Manager";
         ClientSize = new Size(684, 448);
-        MinimumSize = new Size(700, 486);
-        MaximumSize = new Size(700, 486);
+
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -53,7 +63,7 @@ internal sealed class SetupForm : Form
         var header = new Panel { Dock = DockStyle.Top, Height = 94, BackColor = Color.FromArgb(38, 59, 112) };
         var mascot = new PictureBox { Image = mascotImage, SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(64, 64), Location = new Point(18, 15), BackColor = Color.Transparent };
         var title = new Label { Text = "RDM", Font = new Font(appFontFamily, 23F, FontStyle.Bold), AutoSize = true, Location = new Point(96, 10), ForeColor = Color.White, BackColor = Color.Transparent };
-        subtitleLabel = new Label { Text = "Ryuu Download Manager  •  نصب برای حساب فعلی ویندوز", AutoSize = false, Size = new Size(410, 28), Location = new Point(101, 50), ForeColor = Color.FromArgb(234, 242, 255), BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleLeft, RightToLeft = RightToLeft.Yes };
+        subtitleLabel = new Label { Text = "Ryuu Download Manager  •  نصب برای حساب فعلی ویندوز", AutoSize = false, Size = new Size(550, 32), Location = new Point(101, 50), ForeColor = Color.FromArgb(234, 242, 255), BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleLeft, RightToLeft = RightToLeft.Yes };
         header.Controls.Add(mascot);
         header.Controls.Add(title);
         header.Controls.Add(subtitleLabel);
@@ -79,7 +89,7 @@ internal sealed class SetupForm : Form
             BackColor = Color.White,
             ForeColor = Color.FromArgb(30, 49, 94)
         };
-        languageSelector.Items.AddRange(new object[] { "فارسی", "English" });
+        foreach (var words in Languages) languageSelector.Items.Add(words[0]);
         languageSelector.SelectedIndex = 0;
         languageSelector.SelectedIndexChanged += LanguageChanged;
         Controls.Add(languageSelector);
@@ -141,17 +151,17 @@ internal sealed class SetupForm : Form
             Height = 42,
             Location = new Point(516, 378),
             FlatStyle = FlatStyle.Flat,
-            BackColor = Color.FromArgb(94, 143, 227), ForeColor = Color.FromArgb(20, 34, 61),
+            BackColor = Color.FromArgb(49, 77, 134), ForeColor = Color.White,
             Font = new Font(appFontFamily, 11F, FontStyle.Bold)
         };
         installButton.FlatAppearance.BorderColor = Color.FromArgb(94, 143, 227);
         installButton.FlatAppearance.BorderSize = 1;
-        installButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(49, 77, 134);
+        installButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(38, 59, 112);
         installButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(38, 59, 112);
         installButton.MouseEnter += delegate { installButton.ForeColor = Color.White; };
-        installButton.MouseLeave += delegate { installButton.ForeColor = Color.FromArgb(20, 34, 61); };
+        installButton.MouseLeave += delegate { installButton.ForeColor = Color.White; };
         installButton.MouseDown += delegate { installButton.ForeColor = Color.White; };
-        installButton.MouseUp += delegate { if (installButton.ClientRectangle.Contains(installButton.PointToClient(Cursor.Position))) installButton.ForeColor = Color.White; else installButton.ForeColor = Color.FromArgb(20, 34, 61); };
+        installButton.MouseUp += delegate { if (installButton.ClientRectangle.Contains(installButton.PointToClient(Cursor.Position))) installButton.ForeColor = Color.White; else installButton.ForeColor = Color.White; };
         installButton.Click += InstallClicked;
         Controls.Add(installButton);
 
@@ -173,31 +183,27 @@ internal sealed class SetupForm : Form
         Controls.Add(cancelButton);
         AcceptButton = installButton;
         CancelButton = cancelButton;
+        LanguageChanged(this, EventArgs.Empty);
     }
 
     private void LanguageChanged(object sender, EventArgs e)
     {
-        isEnglish = languageSelector.SelectedIndex == 1;
-        RightToLeft = isEnglish ? RightToLeft.No : RightToLeft.Yes;
-        Text = isEnglish ? "RDM Setup • Ryuu Download Manager" : "نصب RDM • Ryuu Download Manager";
-        subtitleLabel.Text = isEnglish ? "Ryuu Download Manager  •  Install for the current Windows account" : "Ryuu Download Manager  •  نصب برای حساب فعلی ویندوز";
-        subtitleLabel.RightToLeft = isEnglish ? RightToLeft.No : RightToLeft.Yes;
-        infoLabel.Text = isEnglish
-            ? "A download manager with the original RDM anime-inspired design.\r\nInstalls for the current Windows account and does not require administrator access.\r\nUninstalling keeps your queue and downloaded files."
-            : "مدیر دانلود ریو با طراحی برگرفته از طرح اصلی.\r\nنصب برای حساب فعلی ویندوز است و دسترسی مدیر نمی‌خواهد.\r\nبا حذف برنامه، صف و فایل‌های دانلودشده حفظ می‌شوند.";
-        infoLabel.RightToLeft = isEnglish ? RightToLeft.No : RightToLeft.Yes;
-        infoLabel.TextAlign = isEnglish ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight;
-        languageLabel.TextAlign = isEnglish ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight;
-        languageSelector.RightToLeft = isEnglish ? RightToLeft.No : RightToLeft.Yes;
-        installPathLabel.Text = isEnglish ? "Install location:" : "مسیر نصب:";
-        installPathLabel.RightToLeft = isEnglish ? RightToLeft.No : RightToLeft.Yes;
-        installPathLabel.TextAlign = isEnglish ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight;
-        desktopShortcut.Text = isEnglish ? "Create a desktop shortcut" : "ساخت میان‌بر روی دسکتاپ";
-        desktopShortcut.RightToLeft = isEnglish ? RightToLeft.No : RightToLeft.Yes;
-        desktopShortcut.CheckAlign = isEnglish ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight;
-        desktopShortcut.TextAlign = isEnglish ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight;
-        installButton.Text = isEnglish ? "Install" : "نصب";
-        cancelButton.Text = isEnglish ? "Cancel" : "لغو";
+        var alignment = Rtl ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
+        RightToLeft = Rtl ? RightToLeft.Yes : RightToLeft.No;
+        Text = "RDM · " + Words[2];
+        subtitleLabel.Text = "Your free download manager";
+        subtitleLabel.RightToLeft = RightToLeft.No;
+        languageSelector.RightToLeft = RightToLeft;
+        languageLabel.Text = Words[1];
+        infoLabel.Text = Words[4];
+        installPathLabel.Text = Words[5];
+        desktopShortcut.Text = Words[6];
+        infoLabel.RightToLeft = installPathLabel.RightToLeft = desktopShortcut.RightToLeft = RightToLeft;
+        infoLabel.TextAlign = installPathLabel.TextAlign = languageLabel.TextAlign = alignment;
+        desktopShortcut.CheckAlign = ContentAlignment.MiddleLeft;
+        desktopShortcut.TextAlign = ContentAlignment.MiddleLeft;
+        installButton.Text = Words[2];
+        cancelButton.Text = Words[3];
     }
 
     private void LoadEmbeddedFonts()
@@ -241,7 +247,7 @@ internal sealed class SetupForm : Form
     {
         if (Process.GetProcessesByName(AppName).Length > 0)
         {
-            MessageBox.Show(this, isEnglish ? "Close RDM and run the installer again." : "ابتدا RDM را ببندید و دوباره نصب را اجرا کنید.", isEnglish ? "RDM is running" : "برنامه باز است", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Words[7], Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -253,8 +259,8 @@ internal sealed class SetupForm : Form
             if (desktopShortcut.Checked)
                 CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppName + ".lnk"), Path.Combine(installDirectory, "RDM.exe"));
             WriteUninstallRegistration();
-            var messageOptions = isEnglish ? (MessageBoxOptions)0 : MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading;
-            var answer = MessageBox.Show(this, isEnglish ? "RDM was installed. Start it now?" : "RDM نصب شد. اکنون اجرا شود؟", isEnglish ? "Installation complete" : "نصب کامل شد", MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, messageOptions);
+            var messageOptions = !Rtl ? (MessageBoxOptions)0 : MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading;
+            var answer = MessageBox.Show(this, Words[8], Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, messageOptions);
             if (answer == DialogResult.Yes)
                 Process.Start(new ProcessStartInfo(Path.Combine(installDirectory, "RDM.exe")) { UseShellExecute = true, WorkingDirectory = installDirectory });
             Close();
@@ -262,7 +268,7 @@ internal sealed class SetupForm : Form
         catch (Exception ex)
         {
             installButton.Enabled = true;
-            MessageBox.Show(this, (isEnglish ? "Installation failed. Check available disk space and folder permissions.\r\n\r\n" : "نصب کامل نشد. فضای خالی و دسترسی پوشه را بررسی کنید.\r\n\r\n") + ex.Message, isEnglish ? "Installation error" : "خطا در نصب", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, Words[9] + Environment.NewLine + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -321,7 +327,7 @@ internal sealed class SetupForm : Form
         {
             string uninstaller = Path.Combine(installDirectory, "Uninstall.exe");
             key.SetValue("DisplayName", AppDisplayName);
-            key.SetValue("DisplayVersion", "1.5.1");
+            key.SetValue("DisplayVersion", "1.5.2");
             key.SetValue("Publisher", "Ryuu");
             key.SetValue("InstallLocation", installDirectory);
             key.SetValue("DisplayIcon", Path.Combine(installDirectory, "RDM.exe"));

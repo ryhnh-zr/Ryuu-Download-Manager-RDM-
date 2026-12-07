@@ -130,15 +130,20 @@
     </DataTemplate>
   </Window.Resources>
   <Border CornerRadius="14" BorderBrush="{DynamicResource HeaderBg}" BorderThickness="1" Background="{DynamicResource PhotoBackground}" ClipToBounds="True">
-    <Grid>
-      <Grid.ColumnDefinitions><ColumnDefinition Width="19*"/><ColumnDefinition Width="76*"/><ColumnDefinition Width="5*"/></Grid.ColumnDefinitions>
-      <Grid.RowDefinitions><RowDefinition Height="12"/><RowDefinition Height="58"/><RowDefinition Height="3*"/><RowDefinition Height="1*"/></Grid.RowDefinitions>
-      <StackPanel Grid.Row="1" Grid.RowSpan="2" Margin="16,24,16,0" VerticalAlignment="Top" HorizontalAlignment="Center">
-        <Border Width="152" Height="152" CornerRadius="21" BorderBrush="White" BorderThickness="2"><Border.Background><ImageBrush ImageSource="Assets/ryuu-mascot.png" Stretch="UniformToFill"/></Border.Background></Border>
-        <TextBlock Text="RDM" FontFamily="Georgia" FontStyle="Italic" FontWeight="Bold" FontSize="42" Foreground="#263C6E" HorizontalAlignment="Center"/>
-        <TextBlock Text="Ryuu Download Manager" FontFamily="Segoe UI" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#192C51"/>
-      </StackPanel>
-      <Border x:Name="TitleBar" Grid.Column="1" Grid.Row="1" Margin="0,0,12,0" Height="58" VerticalAlignment="Top" Panel.ZIndex="2" Background="{DynamicResource HeaderBg}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" ClipToBounds="True">
+    <Grid Margin="12,12,16,14">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="18*"/><ColumnDefinition Width="78*"/><ColumnDefinition Width="4*"/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="84*"/><RowDefinition Height="16*"/></Grid.RowDefinitions>
+      <Viewbox Grid.Column="0" Stretch="Uniform" StretchDirection="DownOnly" Margin="4,24,12,0" VerticalAlignment="Top">
+        <StackPanel>
+          <Border Width="152" Height="152" CornerRadius="21" BorderBrush="White" BorderThickness="2"><Border.Background><ImageBrush ImageSource="Assets/ryuu-mascot.png" Stretch="UniformToFill"/></Border.Background></Border>
+          <TextBlock Text="RDM" FontFamily="Georgia" FontStyle="Italic" FontWeight="Bold" FontSize="42" Foreground="#263C6E" HorizontalAlignment="Center"/>
+          <TextBlock Text="Ryuu Download Manager" HorizontalAlignment="Center" Foreground="#192C51"/>
+        </StackPanel>
+      </Viewbox>
+      <Viewbox x:Name="DownloadFrame" Grid.Column="1" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top">
+      <Grid Width="960" Height="475">
+      <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <Border x:Name="TitleBar" Grid.Row="0" Height="58" VerticalAlignment="Top" Panel.ZIndex="2" Background="{DynamicResource HeaderBg}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" ClipToBounds="True">
         <Grid>
           
           <Grid>
@@ -158,7 +163,7 @@
           </Grid>
         </Grid>
       </Border>
-      <Grid x:Name="WorkspaceRoot" Grid.Column="1" Grid.Row="2" Margin="0,0,12,0" FlowDirection="LeftToRight" Background="Transparent">
+      <Grid x:Name="WorkspaceRoot" Grid.Row="1" FlowDirection="LeftToRight" Background="Transparent">
         <Grid.ColumnDefinitions><ColumnDefinition x:Name="WorkspaceLeftColumn" Width="164"/><ColumnDefinition x:Name="WorkspaceRightColumn" Width="*"/></Grid.ColumnDefinitions>
         <Border x:Name="SidebarPanel" Grid.Column="0" Background="{DynamicResource SidebarBg}" CornerRadius="16" ClipToBounds="True">
           <Grid Margin="10,15"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -166,7 +171,7 @@
             <Button x:Name="SchedulerNav" Grid.Row="1" Style="{StaticResource NavButtonStyle}" Click="SchedulerNav_Click" Background="Transparent" Foreground="White" BorderBrush="Transparent" BorderThickness="0" Height="40" Padding="12,6,10,6" HorizontalContentAlignment="Stretch" FontSize="12"><StackPanel Orientation="Horizontal"><Viewbox x:Name="SchedulerNavIcon" Width="16" Height="16" Margin="0,0,12,0" FlowDirection="LeftToRight"><Path Data="{StaticResource ScheduleGlyph}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.4" Stretch="Uniform" FlowDirection="LeftToRight"/></Viewbox><TextBlock x:Name="SchedulerNavText" Text="Scheduler" VerticalAlignment="Center"/></StackPanel></Button>
             <Button x:Name="SettingsNav" Grid.Row="2" Style="{StaticResource NavButtonStyle}" Click="SettingsNav_Click" Background="Transparent" Foreground="White" BorderBrush="Transparent" BorderThickness="0" Height="40" Padding="12,6,10,6" HorizontalContentAlignment="Stretch" FontSize="12"><StackPanel Orientation="Horizontal"><Viewbox x:Name="SettingsNavIcon" Width="16" Height="16" Margin="0,0,12,0" FlowDirection="LeftToRight"><Path Data="{StaticResource SettingsGlyph}" Fill="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" Stretch="Uniform" FlowDirection="LeftToRight"/></Viewbox><TextBlock x:Name="SettingsNavText" Text="Settings" VerticalAlignment="Center"/></StackPanel></Button>
             <Button x:Name="AboutNav" Grid.Row="3" Style="{StaticResource NavButtonStyle}" Click="AboutNav_Click" Background="Transparent" Foreground="White" BorderBrush="Transparent" BorderThickness="0" Height="40" Padding="12,6,10,6" HorizontalContentAlignment="Stretch" FontSize="12"><StackPanel Orientation="Horizontal"><Viewbox x:Name="AboutNavIcon" Width="16" Height="16" Margin="0,0,12,0" FlowDirection="LeftToRight"><Path Data="{StaticResource AboutGlyph}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.4" Stretch="Uniform" FlowDirection="LeftToRight"/></Viewbox><TextBlock x:Name="AboutNavText" Text="About" VerticalAlignment="Center"/></StackPanel></Button>
-            <Button Grid.Row="4" x:Name="HistoryNav" Click="ShowHistory" Height="36" Background="Transparent" Foreground="White" Style="{StaticResource NavButtonStyle}"/><TextBlock x:Name="LibraryLabel" Grid.Row="5" Text="YOUR LIBRARY" Foreground="{DynamicResource AccentLight}" FontSize="9" FontWeight="ExtraBold" Margin="7,4,7,6"/>
+            <Button Grid.Row="4" x:Name="HistoryNav" Margin="0,8,0,4" Padding="12,4" Click="ShowHistory" Height="36" Background="Transparent" Foreground="White" Style="{StaticResource NavButtonStyle}"/><TextBlock x:Name="LibraryLabel" Grid.Row="5" Text="YOUR LIBRARY" Foreground="{DynamicResource AccentLight}" FontSize="9" FontWeight="ExtraBold" Margin="7,4,7,6"/>
           <Grid x:Name="SidebarFooter" Grid.Row="7" Margin="2,0,2,5"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><TextBlock x:Name="ActiveSummary" Text="0 active • 0 waiting" Foreground="White" FontSize="10" FontWeight="SemiBold"/><TextBlock x:Name="FooterText" Grid.Row="1" Text="Ready" Foreground="#EAF2FF" FontSize="9" TextWrapping="Wrap" Margin="0,7,0,0"/></Grid>
           </Grid>
         </Border>
@@ -206,6 +211,8 @@
           </Grid>
         </Grid>
       </Grid>
+    </Grid>
+      </Viewbox>
     </Grid>
   </Border>
 </Window>

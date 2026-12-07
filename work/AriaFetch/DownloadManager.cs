@@ -47,6 +47,7 @@ public sealed class DownloadManager
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _cancellations = new();
     private readonly ConcurrentDictionary<string, Task> _tasks = new();
     private readonly ConcurrentDictionary<string, SpeedSample> _speedSamples = new();
+    private readonly ConcurrentDictionary<string, long> _lastProgressDisplay = new();
     private readonly ConcurrentDictionary<string, long> _lastProgressPersist = new();
     private readonly ConcurrentDictionary<string, string> _destinationFoldersByExtension = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<SiteHeader>> _siteProfiles = new(StringComparer.OrdinalIgnoreCase);
@@ -609,6 +610,7 @@ public sealed class DownloadManager
             if (_cancellations.TryRemove(job.Id, out var completedCts)) completedCts.Dispose();
             _tasks.TryRemove(job.Id, out _);
             _speedSamples.TryRemove(job.Id, out _);
+            _lastProgressDisplay.TryRemove(job.Id, out _);
         }
     }
 
@@ -906,10 +908,14 @@ public sealed class DownloadManager
             if (_speedSamples.TryGetValue(job.Id, out var readSample)) readSample.Record(read);
             if (timer.ElapsedMilliseconds >= 750)
             {
+                timer.Restart();
+                long now = Environment.TickCount64;
+                long last = _lastProgressDisplay.GetOrAdd(job.Id, now - 750);
+                if (now - last < 750 || !_lastProgressDisplay.TryUpdate(job.Id, now, last)) continue;
+
                 UpdateProgress(job, total, progressDirectory);
                 if (_speedSamples.TryGetValue(job.Id, out var displaySample)) PublishSpeed(job, displaySample);
                 SaveProgressIfDue(job.Id);
-                timer.Restart();
             }
         }
         await output.FlushAsync(token);
@@ -1013,6 +1019,7 @@ public sealed class DownloadManager
         job.OutputPath = destination;
         try { Directory.Delete(dir, true); } catch { }
         _speedSamples.TryRemove(job.Id, out _);
+            _lastProgressDisplay.TryRemove(job.Id, out _);
     }
 
     private async Task CompleteEmptyAsync(DownloadJob job, CancellationToken token)

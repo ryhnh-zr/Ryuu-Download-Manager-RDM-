@@ -62,12 +62,13 @@ internal static class DialogUi
         layout.SizeChanged += (_, _) => layout.Clip = new RectangleGeometry(new Rect(layout.RenderSize), 11, 11);
         return frame;
     }
-    public static TextBlock Label(string text, double size = 12, bool bold = false) => new() { Text = text, FontSize = size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, Foreground = Brush("TextPrimary"), TextWrapping = TextWrapping.Wrap, FlowDirection = ContentDirection, Margin = new Thickness(0, 3, 0, 4) };
+    public static TextBlock Label(string text, double size = 12, bool bold = false) => new() { Text = text, FontSize = size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, Foreground = Brush("TextPrimary"), TextWrapping = TextWrapping.Wrap, FlowDirection = ContentDirection, Margin = new Thickness(0, 6, 0, 5) };
     public static Button Button(string text, RoutedEventHandler click, bool primary = false)
     {
         var normalBackground = primary ? Brush("SidebarSelected") : Brush("CardBg");
         var normalForeground = primary ? Brushes.White : Brush("TextPrimary");
         var button = new Button { Content = text, Tag = primary ? "primary" : text == UiText.Get("Cancel") ? "cancel" : null, Style = (Style)Application.Current.FindResource("DialogActionButtonStyle"), FlowDirection = ContentDirection, Foreground = normalForeground, Background = normalBackground, BorderBrush = Brush("BorderColor") };
+        button.Margin = new Thickness(5, 3, 5, 3);
         button.Click += click;
         return button;
     }
@@ -177,7 +178,7 @@ internal sealed class SchedulerWindow : Window
 
     public SchedulerWindow(Window owner) : base()
     {
-        Owner = owner; Title = UiText.Get("SchedulerTitle"); Width = 540; Height = 420; MinWidth = Width; MaxWidth = Width; MinHeight = Height; MaxHeight = Height;
+        Owner = owner; Title = UiText.Get("SchedulerTitle"); Width = 540; Height = 475; MinWidth = Width; MaxWidth = Width; MinHeight = Height; MaxHeight = Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ResizeMode = ResizeMode.NoResize; Background = DialogUi.Brush("PhotoBackground"); FontFamily = DialogUi.AppFont; FlowDirection = FlowDirection.LeftToRight;
         var root = new DockPanel { Margin = new Thickness(14), FlowDirection = DialogUi.ContentDirection };
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = UiText.IsRightToLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right, FlowDirection = DialogUi.ContentDirection, Margin = new Thickness(0, 11, 0, 0) }; DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
@@ -342,7 +343,7 @@ internal sealed class SettingsWindow : Window
         button.BorderBrush = Brushes.Transparent;
     }
 
-    private static TextBlock WrappedCheckLabel(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FlowDirection = DialogUi.ContentDirection, Foreground = DialogUi.Brush("TextPrimary"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
+    private static TextBlock WrappedCheckLabel(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FlowDirection = DialogUi.ContentDirection, Foreground = DialogUi.Brush("TextPrimary"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 3, 6, 3) };
     private void AddSlider(string label, Slider slider, TextBlock value)
     {
         _page.Children.Add(DialogUi.Label(label, 11, true)); var row = new Grid { Margin = new Thickness(0, 0, 0, 8) }; row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(65) }); Grid.SetColumn(slider, 0); slider.Minimum = slider == _speed ? 0 : 1; slider.Maximum = slider == _speed ? 100 : 16; slider.TickFrequency = 1; slider.IsSnapToTickEnabled = slider != _speed; DetachFromParent(slider); DetachFromParent(value); row.Children.Add(slider); Grid.SetColumn(value, 1); value.VerticalAlignment = VerticalAlignment.Center; value.HorizontalAlignment = HorizontalAlignment.Center; row.Children.Add(value); _page.Children.Add(row);
@@ -376,9 +377,9 @@ internal sealed class DownloadCompleteWindow : Window
     public event Action<bool>? ShowAgainChanged;
     public DownloadCompleteWindow(Window owner, DownloadJob job, string folder) : base()
     {
-        Owner = owner; Title = UiText.Get("DownloadComplete"); Width = 420; Height = 372; MinWidth = Width; MaxWidth = Width; MinHeight = Height; MaxHeight = Height;
+        Owner = owner; Title = UiText.Get("DownloadComplete"); Width = 440; Height = 410; MinWidth = Width; MaxWidth = Width; MinHeight = Height; MaxHeight = Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ResizeMode = ResizeMode.NoResize; Background = DialogUi.Brush("PhotoBackground"); FontFamily = DialogUi.AppFont; FlowDirection = FlowDirection.LeftToRight;
-        var root = new DockPanel { Margin = new Thickness(8), FlowDirection = DialogUi.ContentDirection }; var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = UiText.IsRightToLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right, FlowDirection = DialogUi.ContentDirection, Margin = new Thickness(0, 8, 0, 0) }; DockPanel.SetDock(buttons, Dock.Bottom); root.Children.Add(buttons);
+        var root = new DockPanel { Margin = new Thickness(8), FlowDirection = DialogUi.ContentDirection }; var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, FlowDirection = DialogUi.ContentDirection, Margin = new Thickness(0, 8, 0, 0) }; DockPanel.SetDock(buttons, Dock.Bottom); root.Children.Add(buttons);
         buttons.Children.Add(DialogUi.Button(UiText.Get("ShowFolder"), (_, _) => { try { Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(this, ex.Message, UiText.Get("ShowFolder"), MessageBoxButton.OK, MessageBoxImage.Error); } }, true));
         buttons.Children.Add(DialogUi.Button(UiText.Get("Close"), (_, _) => Close()));
         var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(4), FlowDirection = DialogUi.ContentDirection };

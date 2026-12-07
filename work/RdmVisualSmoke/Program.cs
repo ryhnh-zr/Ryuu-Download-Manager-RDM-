@@ -32,6 +32,22 @@ internal static class Program
             typeof(MainWindow).GetMethod("UpdateLanguageLabels", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
             window.UpdateLayout();
             CheckLayout(window, "fa");
+            double originalWidth = window.Width, originalHeight = window.Height;
+            foreach (var size in new[] { (960, 600), (1280, 720), (1518, 761) })
+            {
+                window.Width = size.Item1; window.Height = size.Item2; window.UpdateLayout();
+                var header = (FrameworkElement)window.FindName("TitleBar");
+                var workspace = (Grid)window.FindName("WorkspaceRoot");
+                var headerOrigin = header.TranslatePoint(new Point(), window);
+                var contentOrigin = workspace.TranslatePoint(new Point(), window);
+                Require(Math.Abs(header.ActualWidth - workspace.ActualWidth) < 1 &&
+                    Math.Abs(headerOrigin.X - contentOrigin.X) < 1 &&
+                    Math.Abs(header.TranslatePoint(new Point(0, header.ActualHeight), window).Y - contentOrigin.Y) < 1 &&
+                    headerOrigin.X > window.ActualWidth * .12 &&
+                    workspace.TranslatePoint(new Point(0, workspace.ActualHeight), window).Y < window.ActualHeight * .90,
+                    "header and download workspace share edges at " + size);
+            }
+            window.Width = originalWidth; window.Height = originalHeight; window.UpdateLayout();
             TestActionIcons(window);
             PrintNavigationBounds(window);
             SaveScreenshot(window, Path.Combine(AppContext.BaseDirectory, "RDM-fa.png"));

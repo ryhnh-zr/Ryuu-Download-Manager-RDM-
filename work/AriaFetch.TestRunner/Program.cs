@@ -36,6 +36,7 @@ internal static class Program
             await TestSpeedControl(output);
             await TestParallelSpeed(output);
             await TestScheduledDownload(output);
+
             await TestFiveSlotQueue(output);
             await TestStartPauseAll(output);
             await TestPerExtensionDestinations(output);
@@ -43,6 +44,8 @@ internal static class Program
             TestPersistence(state);
             await TestStateSanitization(output, state);
             await TestCorruptQueuePreservation(state);
+            Environment.SetEnvironmentVariable("ARIAFETCH_DATA_DIR", Path.Combine(root, "schedule-hash-state"));
+            await TestScheduleLimitAndHash();
             Console.WriteLine("PASS: " + Results.Count + " checks");
             foreach (var result in Results) Console.WriteLine("  PASS  " + result);
             Console.WriteLine("TEST_ROOT=" + root);
@@ -325,6 +328,32 @@ internal static class Program
         Assert(reloaded.ProcessScheduledJobs() == 1, "scheduler releases a download when its time arrives");
         await WaitFor([restored], TimeSpan.FromSeconds(10));
         Assert(restored.Status == DownloadStatus.Completed && new FileInfo(restored.OutputPath).Length == 4096, "scheduled download starts and completes at the due time");
+    }
+
+    private static async Task TestScheduleLimitAndHash()
+    {
+        var manager = new DownloadManager();
+        manager.SetAccelerationSettings(1, 4, "balanced", 1);
+        var start = DateTimeOffset.UtcNow.AddMilliseconds(500);
+        var end = start.AddSeconds(2);
+        manager.AddUrls(new[] { "window-a", "window-b" }.Select(name => $"{BaseUrl}/slow?name={name}.bin&size=33554432"), start, scheduledUntil: end);
+        var batch = manager.Jobs.Take(2).ToArray();
+        await Task.Delay(650);
+        manager.ProcessScheduledJobs();
+        await Task.Delay(700);
+        Assert(batch.Any(j => j.Status == DownloadStatus.Downloading) && batch.Any(j => j.Status == DownloadStatus.Queued), "schedule window includes an active and a queued file");
+        await Task.Delay(2200);
+        Assert(batch.All(j => j.Status == DownloadStatus.Paused) && batch.Any(j => j.DownloadedBytes > 0) && batch.All(j => string.IsNullOrEmpty(j.OutputPath)), "deadline pauses active and queued transfers and preserves partial bytes");
+        foreach (var job in batch) await manager.RemoveAsync(job);
+        manager.SetAccelerationSettings(5, 4, "balanced", 0);
+        foreach (bool match in new[] { true, false })
+        {
+            string url = $"{BaseUrl}/empty?verify={match}";
+            manager.AddUrls([url], expectedSha256: match ? Convert.ToHexString(SHA256.HashData(Array.Empty<byte>())) : new string('0',64));
+            var job = manager.Jobs[0];
+            await WaitFor([job], TimeSpan.FromSeconds(10));
+            Assert(match ? job.Status == DownloadStatus.Completed : job.Status == DownloadStatus.Failed && string.IsNullOrEmpty(job.OutputPath), "publisher hash controls publication: match=" + match);
+        }
     }
 
     private static void TestPersistence(string state)

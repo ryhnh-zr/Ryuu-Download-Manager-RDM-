@@ -48,6 +48,18 @@ internal static class Program
                     "header and download workspace share edges at " + size);
             }
             window.Width = originalWidth; window.Height = originalHeight; window.UpdateLayout();
+            var editorType = typeof(MainWindow).Assembly.GetType("AriaFetch.ScheduleEditor")!;
+            var editor = Activator.CreateInstance(editorType)!;
+            T Field<T>(string name) => (T)editorType.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(editor)!;
+            Field<TextBox>("_links").Text = "https://example.test/night.zip";
+            Field<TextBox>("_time").Text = "۲۳:۳۰";
+            var chosenDay = DateTime.Today.AddDays(1);
+            Field<DatePicker>("_date").SelectedDate = chosenDay;
+            (string[] Links, DateTimeOffset Start, DateTimeOffset? End) Read() =>
+                ((string[], DateTimeOffset, DateTimeOffset?))editorType.GetMethod("ReadSchedule")!.Invoke(editor, null)!;
+            Require(Read().End == null, "blank end time leaves the download unrestricted");
+            Field<TextBox>("_endTime").Text = "۰۶:۰۰";
+            Require(Read().End?.LocalDateTime == chosenDay.AddDays(1).AddHours(6), "overnight schedule accepts Persian digits and ends the following morning");
             TestActionIcons(window);
             PrintNavigationBounds(window);
             SaveScreenshot(window, Path.Combine(AppContext.BaseDirectory, "RDM-fa.png"));
@@ -184,28 +196,14 @@ internal static class Program
         try
         {
             settings.Show();
-            var navigate = settingsType.GetMethod("ShowPage", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            navigate.Invoke(settings, ["Scheduler"]);
-            settings.UpdateLayout();
-            var date = FindVisualChildren<DatePicker>(settings).Single();
-            var inputs = FindVisualChildren<TextBox>(settings).ToArray();
-            var linkBox = inputs.Single(box => box.AcceptsReturn);
-            var timeBox = inputs.Single(box => box.Text.Contains(':') && !box.AcceptsReturn);
-            var testUrl = "https://example.test/" + Guid.NewGuid().ToString("N") + ".bin";
-            date.SelectedDate = DateTime.Today.AddDays(2);
-            timeBox.Text = "13:45"; linkBox.Text = testUrl;
-            navigate.Invoke(settings, ["General"]); navigate.Invoke(settings, ["Scheduler"]); settings.UpdateLayout();
-            Require(linkBox.Text == testUrl, "schedule draft survives switching settings pages");
-            FindVisualChildren<Button>(settings).Single(b => Equals(b.Content, UiText.Get("SaveSchedule"))).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var planned = manager.Jobs.Single(j => j.Url == testUrl);
-            Require(planned.Status == DownloadStatus.Scheduled && planned.ScheduledAt?.LocalDateTime == DateTime.Today.AddDays(2).AddHours(13).AddMinutes(45) && linkBox.Text == "", "settings editor queues the download for the selected local date and time");
-            manager.RemoveAsync(planned).GetAwaiter().GetResult();
+            var navigation = (string[])settingsType.GetField("_pages", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(settings)!;
+            Require(!navigation.Contains("Scheduler"), "scheduler appears only in main navigation");
             settings.UpdateLayout();
             settingsType.GetMethod("ShowPage", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(settings, ["Advanced"]);
             settings.UpdateLayout();
 
             var scrollers = FindVisualChildren<ScrollViewer>(settings).ToArray();
-            var nav = scrollers.Single(v => v.Content is Border border && border.Child is StackPanel panel && panel.Children.Count == 6);
+            var nav = scrollers.Single(v => v.Content is Border border && border.Child is StackPanel panel && panel.Children.Count == navigation.Length);
             var navContent = (Border)nav.Content;
             var page = (StackPanel)settingsType.GetField("_page", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(settings)!;
             var pageScroll = scrollers.Single(v => ReferenceEquals(v.Content, page));

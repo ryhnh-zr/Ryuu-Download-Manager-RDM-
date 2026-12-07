@@ -9,7 +9,44 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyFileVersion("1.5.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.4.0")]
+
+internal sealed class SetupButton : Button
+{
+    internal bool Primary;
+    private bool hover;
+    private bool pressed;
+    protected override bool ShowFocusCues { get { return false; } }
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = pressed = false; Invalidate(); }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); pressed = true; Invalidate(); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed = false; Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.Clear(Parent.BackColor);
+        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        int d = Math.Max(12, Height / 2);
+        var bounds = new Rectangle(1, 1, Width - 3, Height - 3);
+        using (var shape = new System.Drawing.Drawing2D.GraphicsPath())
+        {
+            shape.AddArc(bounds.Left, bounds.Top, d,d,180,90);
+            shape.AddArc(bounds.Right-d, bounds.Top,d,d,270,90);
+            shape.AddArc(bounds.Right-d,bounds.Bottom-d,d,d,0,90);
+            shape.AddArc(bounds.Left,bounds.Bottom-d,d,d,90,90); shape.CloseFigure();
+            Color fill = Primary ? (hover || pressed ? Color.FromArgb(38,59,112) : Color.FromArgb(49,77,134))
+                                 : (hover || pressed ? Color.FromArgb(233,241,255) : Color.White);
+            using (var brush = new SolidBrush(fill)) e.Graphics.FillPath(brush, shape);
+            using (var pen = new Pen(Focused ? Color.FromArgb(94,143,227) : Color.FromArgb(212,220,236), Focused ? 2 : 1)) e.Graphics.DrawPath(pen, shape);
+            TextRenderer.DrawText(e.Graphics, Text, Font, bounds, Primary ? Color.White : Color.FromArgb(30,49,94),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+    }
+}
+
+internal sealed class SetupCheckBox : CheckBox
+{
+    protected override bool ShowFocusCues { get { return false; } }
+}
 
 internal sealed class SetupForm : Form
 {
@@ -90,6 +127,15 @@ internal sealed class SetupForm : Form
             ForeColor = Color.FromArgb(30, 49, 94)
         };
         foreach (var words in Languages) languageSelector.Items.Add(words[0]);
+        languageSelector.DrawMode = DrawMode.OwnerDrawFixed;
+        languageSelector.DrawItem += delegate(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0) return;
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            using (var brush = new SolidBrush(selected ? Color.FromArgb(49,77,134) : Color.White)) e.Graphics.FillRectangle(brush,e.Bounds);
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | (Rtl ? TextFormatFlags.Right | TextFormatFlags.RightToLeft : TextFormatFlags.Left);
+            TextRenderer.DrawText(e.Graphics, languageSelector.Items[e.Index].ToString(), e.Font, Rectangle.Inflate(e.Bounds,-4,0), selected ? Color.White : ForeColor, flags);
+        };
         languageSelector.SelectedIndex = 0;
         languageSelector.SelectedIndexChanged += LanguageChanged;
         Controls.Add(languageSelector);
@@ -131,7 +177,7 @@ internal sealed class SetupForm : Form
         };
         Controls.Add(installPathBox);
 
-        desktopShortcut = new CheckBox
+        desktopShortcut = new SetupCheckBox
         {
             Text = "ساخت میان‌بر روی دسکتاپ",
             Checked = true,
@@ -144,9 +190,9 @@ internal sealed class SetupForm : Form
         };
         Controls.Add(desktopShortcut);
 
-        installButton = new Button
+        installButton = new SetupButton
         {
-            Text = "نصب",
+            Primary = true, Text = "نصب",
             Width = 142,
             Height = 42,
             Location = new Point(516, 378),
@@ -158,14 +204,10 @@ internal sealed class SetupForm : Form
         installButton.FlatAppearance.BorderSize = 1;
         installButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(38, 59, 112);
         installButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(38, 59, 112);
-        installButton.MouseEnter += delegate { installButton.ForeColor = Color.White; };
-        installButton.MouseLeave += delegate { installButton.ForeColor = Color.White; };
-        installButton.MouseDown += delegate { installButton.ForeColor = Color.White; };
-        installButton.MouseUp += delegate { if (installButton.ClientRectangle.Contains(installButton.PointToClient(Cursor.Position))) installButton.ForeColor = Color.White; else installButton.ForeColor = Color.White; };
         installButton.Click += InstallClicked;
         Controls.Add(installButton);
 
-        cancelButton = new Button
+        cancelButton = new SetupButton
         {
             Text = "لغو",
             Width = 124,
@@ -186,14 +228,19 @@ internal sealed class SetupForm : Form
         LanguageChanged(this, EventArgs.Empty);
     }
 
+    private MessageBoxOptions ReadingOptions { get { return Rtl ? MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign : (MessageBoxOptions)0; } }
+
     private void LanguageChanged(object sender, EventArgs e)
     {
-        var alignment = Rtl ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
+        // WinForms mirrors leading alignment when RightToLeft is Yes.
+        var alignment = ContentAlignment.MiddleLeft;
         RightToLeft = Rtl ? RightToLeft.Yes : RightToLeft.No;
         Text = "RDM · " + Words[2];
         subtitleLabel.Text = "Your free download manager";
         subtitleLabel.RightToLeft = RightToLeft.No;
         languageSelector.RightToLeft = RightToLeft;
+        languageSelector.Left = Rtl ? infoLabel.Right - languageLabel.Width - languageSelector.Width - 8 : infoLabel.Left + languageLabel.Width + 8;
+        languageLabel.Left = Rtl ? infoLabel.Right - languageLabel.Width : infoLabel.Left;
         languageLabel.Text = Words[1];
         infoLabel.Text = Words[4];
         installPathLabel.Text = Words[5];
@@ -247,7 +294,7 @@ internal sealed class SetupForm : Form
     {
         if (Process.GetProcessesByName(AppName).Length > 0)
         {
-            MessageBox.Show(this, Words[7], Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Words[7], Text, MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, ReadingOptions);
             return;
         }
 
@@ -268,7 +315,7 @@ internal sealed class SetupForm : Form
         catch (Exception ex)
         {
             installButton.Enabled = true;
-            MessageBox.Show(this, Words[9] + Environment.NewLine + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, Words[9] + Environment.NewLine + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1, ReadingOptions);
         }
     }
 
@@ -327,7 +374,7 @@ internal sealed class SetupForm : Form
         {
             string uninstaller = Path.Combine(installDirectory, "Uninstall.exe");
             key.SetValue("DisplayName", AppDisplayName);
-            key.SetValue("DisplayVersion", "1.5.3");
+            key.SetValue("DisplayVersion", "1.5.4");
             key.SetValue("Publisher", "Ryuu");
             key.SetValue("InstallLocation", installDirectory);
             key.SetValue("DisplayIcon", Path.Combine(installDirectory, "RDM.exe"));

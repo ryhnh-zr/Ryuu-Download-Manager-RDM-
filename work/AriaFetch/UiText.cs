@@ -6,6 +6,14 @@ public static class UiText
 {
     private static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>
     {
+        ["ExpectedHash"] = "Publisher SHA-256 (optional)",
+        ["HashFormat"] = "Enter 64 hexadecimal digits for one link.",
+        ["HashMismatch"] = "File SHA-256 does not match the publisher checksum.",
+
+        ["StartTime"] = "Start time",
+        ["EndTime"] = "End time (optional)",
+        ["EndEqualsStart"] = "Choose different start and end times.",
+
         ["LinkAccess"] = "Access denied or link expired. Replace the link in the file menu.",
 
         ["Offline"] = "Waiting for network",
@@ -82,6 +90,14 @@ public static class UiText
 
     private static readonly IReadOnlyDictionary<string, string> Persian = new Dictionary<string, string>
     {
+        ["ExpectedHash"] = "SHA-256 اعلام‌شدهٔ ناشر (اختیاری)",
+        ["HashFormat"] = "برای یک لینک، ۶۴ رقم هگزادسیمال وارد کنید.",
+        ["HashMismatch"] = "SHA-256 فایل با مقدار ناشر مطابقت ندارد.",
+
+        ["StartTime"] = "از ساعت",
+        ["EndTime"] = "تا ساعت (اختیاری)",
+        ["EndEqualsStart"] = "ساعت پایان و شروع باید متفاوت باشند.",
+
         ["LinkAccess"] = "دسترسی رد شد یا لینک منقضی شده است. می‌توانید لینک را از منوی فایل جایگزین کنید.",
 
         ["Offline"] = "منتظر اتصال",
@@ -158,6 +174,14 @@ public static class UiText
 
     private static readonly Dictionary<string,string> Arabic = new()
     {
+        ["ExpectedHash"] = "بصمة الناشر SHA-256 (اختيارية)",
+        ["HashFormat"] = "أدخل 64 رقماً سداسياً لرابط واحد.",
+        ["HashMismatch"] = "بصمة الملف لا تطابق بصمة الناشر.",
+
+        ["StartTime"] = "من الساعة",
+        ["EndTime"] = "حتى الساعة (اختياري)",
+        ["EndEqualsStart"] = "اختر وقتين مختلفين.",
+
         ["LinkAccess"] = "رُفض الوصول أو انتهت صلاحية الرابط. استبدله من قائمة الملف.",
 
         ["Offline"] = "بانتظار الشبكة",
@@ -312,6 +336,14 @@ public static class UiText
     };
     private static readonly Dictionary<string,string> Spanish = new()
     {
+        ["ExpectedHash"] = "SHA-256 del editor (opcional)",
+        ["HashFormat"] = "Introduce 64 dígitos hexadecimales para un enlace.",
+        ["HashMismatch"] = "El SHA-256 del archivo no coincide.",
+
+        ["StartTime"] = "Hora de inicio",
+        ["EndTime"] = "Hora de fin (opcional)",
+        ["EndEqualsStart"] = "Elige horas diferentes.",
+
         ["LinkAccess"] = "Acceso denegado o enlace caducado. Sustitúyelo desde el menú del archivo.",
 
         ["Offline"] = "Esperando red",
@@ -466,6 +498,14 @@ public static class UiText
     };
     private static readonly Dictionary<string,string> French = new()
     {
+        ["ExpectedHash"] = "SHA-256 de l’éditeur (facultatif)",
+        ["HashFormat"] = "Entrez 64 chiffres hexadécimaux pour un lien.",
+        ["HashMismatch"] = "Le SHA-256 du fichier ne correspond pas.",
+
+        ["StartTime"] = "Heure de début",
+        ["EndTime"] = "Heure de fin (facultative)",
+        ["EndEqualsStart"] = "Choisissez deux heures différentes.",
+
         ["LinkAccess"] = "Accès refusé ou lien expiré. Remplacez le lien dans le menu du fichier.",
 
         ["Offline"] = "En attente du réseau",
@@ -620,6 +660,14 @@ public static class UiText
     };
     private static readonly Dictionary<string,string> Chinese = new()
     {
+        ["ExpectedHash"] = "发布者 SHA-256（可选）",
+        ["HashFormat"] = "请为单个链接输入 64 位十六进制值。",
+        ["HashMismatch"] = "文件的 SHA-256 不匹配。",
+
+        ["StartTime"] = "开始时间",
+        ["EndTime"] = "结束时间（可选）",
+        ["EndEqualsStart"] = "开始和结束时间不能相同。",
+
         ["LinkAccess"] = "访问被拒绝或链接已过期。可在文件菜单中替换链接。",
 
         ["Offline"] = "等待网络",
@@ -774,6 +822,14 @@ public static class UiText
     };
     private static readonly Dictionary<string,string> Japanese = new()
     {
+        ["ExpectedHash"] = "公開元の SHA-256（任意）",
+        ["HashFormat"] = "1件のリンクに64桁の16進数を入力してください。",
+        ["HashMismatch"] = "ファイルの SHA-256 が一致しません。",
+
+        ["StartTime"] = "開始時刻",
+        ["EndTime"] = "終了時刻（任意）",
+        ["EndEqualsStart"] = "開始時刻と終了時刻を別にしてください。",
+
         ["LinkAccess"] = "アクセスが拒否されたかリンクの期限が切れています。ファイルメニューでリンクを変更できます。",
 
         ["Offline"] = "ネットワーク待機中",
@@ -928,6 +984,14 @@ public static class UiText
     };
     private static readonly Dictionary<string,string> Korean = new()
     {
+        ["ExpectedHash"] = "배포자 SHA-256(선택)",
+        ["HashFormat"] = "링크 하나에 64자리 16진수를 입력하세요.",
+        ["HashMismatch"] = "파일의 SHA-256이 일치하지 않습니다.",
+
+        ["StartTime"] = "시작 시간",
+        ["EndTime"] = "종료 시간(선택)",
+        ["EndEqualsStart"] = "시작 시간과 종료 시간을 다르게 설정하세요.",
+
         ["LinkAccess"] = "접근이 거부되었거나 링크가 만료되었습니다. 파일 메뉴에서 링크를 교체하세요.",
 
         ["Offline"] = "네트워크 대기 중",

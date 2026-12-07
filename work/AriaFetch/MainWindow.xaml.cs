@@ -47,7 +47,7 @@ public partial class MainWindow : Window
     {
         var dialog = new AddLinksDialog(this, _manager);
         if (dialog.ShowDialog() != true) return;
-        AddLinks(dialog.Links, null, dialog.Folder, dialog.RememberFolder);
+        AddLinks(dialog.Links, null, dialog.Folder, dialog.RememberFolder, expectedSha256: dialog.ExpectedHash);
     }
 
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -83,11 +83,11 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private void AddLinks(IEnumerable<string> urls, DateTimeOffset? scheduledAt, string? folder = null, bool rememberFolder = true)
+    private void AddLinks(IEnumerable<string> urls, DateTimeOffset? scheduledAt, string? folder = null, bool rememberFolder = true, DateTimeOffset? scheduledUntil = null, string? expectedSha256 = null)
     {
         try
         {
-            int count = _manager.AddUrls(urls, scheduledAt, folder, rememberFolder);
+            int count = _manager.AddUrls(urls, scheduledAt, folder, rememberFolder, scheduledUntil, expectedSha256);
             FooterText.Text = count == 0 ? UiText.Get("Duplicate") : scheduledAt is DateTimeOffset time
                 ? UiText.Format("ScheduledAt", time.ToLocalTime().ToString("yyyy/MM/dd HH:mm", UiText.CultureInfoForUi()))
                 : UiText.Format("AddedToQueue", count);
@@ -482,7 +482,7 @@ public partial class MainWindow : Window
     private void SchedulerNav_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new SchedulerWindow(this);
-        if (dialog.ShowDialog() == true) AddLinks(dialog.Links, dialog.ScheduledAt);
+        if (dialog.ShowDialog() == true) AddLinks(dialog.Links, dialog.ScheduledAt, scheduledUntil: dialog.ScheduledUntil);
     }
     private void SettingsNav_Click(object sender, RoutedEventArgs e)
     {

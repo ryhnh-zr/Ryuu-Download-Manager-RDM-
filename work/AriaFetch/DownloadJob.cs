@@ -92,7 +92,9 @@ public sealed class DownloadJob : INotifyPropertyChanged
     public string ResumeValidatorKind { get; set; } = "";
     public int CurrentLevel { get => _currentLevel; set { if (Set(ref _currentLevel, value)) OnPropertyChanged(nameof(LevelText)); } }
     public int SegmentCount { get; set; }
+    public DateTimeOffset? ScheduledUntil { get; set; }
     public DateTimeOffset? ScheduledAt { get => _scheduledAt; set { if (Set(ref _scheduledAt, value)) OnPropertyChanged(nameof(ScheduleText)); } }
+    public string? ExpectedSha256 { get; set; }
     public string Sha256 { get => _sha256; set => Set(ref _sha256, value); }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 

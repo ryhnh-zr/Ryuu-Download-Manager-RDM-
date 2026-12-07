@@ -88,7 +88,7 @@ internal static class DialogUi
         if (scheduled <= DateTimeOffset.Now) throw new InvalidOperationException(UiText.Get("FutureTimeRequired"));
         return scheduled;
     }
-    private static string NormalizeDigits(string value)
+    internal static string NormalizeDigits(string value)
     {
         var chars = value.ToCharArray();
         for (int i = 0; i < chars.Length; i++) { int digit = (int)char.GetNumericValue(chars[i]); if (digit is >= 0 and <= 9 && char.GetUnicodeCategory(chars[i]) == UnicodeCategory.DecimalDigitNumber) chars[i] = (char)('0' + digit); }
@@ -100,20 +100,24 @@ internal sealed class AddLinksDialog : Window
 {
     private readonly TextBox _links;
     public string[] Links => DownloadManager.TryParseUrlList(_links.Text, out var urls) ? urls : [];
+    private readonly TextBox _expectedHash = DialogUi.Input();
+    public string? ExpectedHash => string.IsNullOrWhiteSpace(_expectedHash.Text) ? null : _expectedHash.Text.Trim();
     public string? Folder { get; private set; }
     public bool RememberFolder { get; private set; } = true;
     public AddLinksDialog(Window owner, DownloadManager? manager = null) : base()
     {
-        Owner = owner; Title = UiText.Get("AddLinkTitle"); Width = 540; Height = 465; MinWidth = Width; MaxWidth = Width; MinHeight = Height; MaxHeight = Height;
+        Owner = owner; Title = UiText.Get("AddLinkTitle"); Width = 540; Height = 530; MinWidth = Width; MaxWidth = Width; MinHeight = Height; MaxHeight = Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ResizeMode = ResizeMode.NoResize; Background = DialogUi.Brush("PhotoBackground"); FontFamily = DialogUi.AppFont; FlowDirection = FlowDirection.LeftToRight;
         var root = new DockPanel { Margin = new Thickness(16), FlowDirection = DialogUi.ContentDirection };
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = UiText.IsRightToLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right, FlowDirection = DialogUi.ContentDirection, Margin = new Thickness(0, 12, 0, 0) };
         DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
         footer.Children.Add(DialogUi.Button(UiText.Get("Cancel"), (_, _) => { DialogResult = false; Close(); }));
-        footer.Children.Add(DialogUi.Button(UiText.Get("AddToQueue"), (_, _) => { if (Links.Length == 0) { MessageBox.Show(this, UiText.Get("NoLinks"), Title, MessageBoxButton.OK, MessageBoxImage.Information); return; } DialogResult = true; Close(); }, true));
+        footer.Children.Add(DialogUi.Button(UiText.Get("AddToQueue"), (_, _) => { if (ExpectedHash is string hash && (Links.Length != 1 || hash.Length != 64 || !hash.All(Uri.IsHexDigit))) { MessageBox.Show(this, UiText.Get("HashFormat")); return; } if (Links.Length == 0) { MessageBox.Show(this, UiText.Get("NoLinks"), Title, MessageBoxButton.OK, MessageBoxImage.Information); return; } DialogResult = true; Close(); }, true));
         var body = new StackPanel { FlowDirection = DialogUi.ContentDirection }; root.Children.Add(body);
         body.Children.Add(DialogUi.Label(UiText.Get("LinkInstructions")));
         _links = DialogUi.Input(multiLine: true); _links.Height = 125; _links.MaxLength = 1_048_576; _links.AcceptsTab = false; body.Children.Add(_links);
+        body.Children.Add(DialogUi.Label(UiText.Get("ExpectedHash")));
+        body.Children.Add(_expectedHash);
         var preview = DialogUi.Label("");
         CancellationTokenSource? pending = null;
         var choose = DialogUi.Button(UiText.Get("ChangeSaveFolder"), (_, _) =>
@@ -171,6 +175,7 @@ internal sealed class ScheduleEditor : StackPanel
 {
     private readonly TextBox _links;
     private readonly TextBox _time;
+    private readonly TextBox _endTime;
     private readonly DatePicker _date;
 
     public ScheduleEditor()
@@ -178,26 +183,42 @@ internal sealed class ScheduleEditor : StackPanel
         FlowDirection = DialogUi.ContentDirection;
         Children.Add(DialogUi.Label(UiText.Get("Date"), 11, true));
         _date = new DatePicker { SelectedDate = DateTime.Today.AddDays(1), Height = 34, Background = DialogUi.Brush("InputBg"), Foreground = DialogUi.Brush("TextPrimary"), BorderBrush = DialogUi.Brush("BorderColor"), Language = System.Windows.Markup.XmlLanguage.GetLanguage(UiText.CultureInfoForUi().IetfLanguageTag), FlowDirection = FlowDirection.LeftToRight }; Children.Add(_date);
-        Children.Add(DialogUi.Label(UiText.Get("Time"), 11, true)); _time = DialogUi.Input(DateTime.Now.AddMinutes(5).ToString("HH:mm", CultureInfo.InvariantCulture)); _time.Height = 34; _time.TextAlignment = TextAlignment.Center; Children.Add(_time);
+        var times = new Grid();
+        times.ColumnDefinitions.Add(new ColumnDefinition()); times.ColumnDefinitions.Add(new ColumnDefinition());
+        var start = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
+        var end = new StackPanel { Margin = new Thickness(6, 0, 0, 0) };
+        _time = DialogUi.Input(DateTime.Now.AddMinutes(5).ToString("HH:mm", CultureInfo.InvariantCulture));
+        _endTime = DialogUi.Input();
+        start.Children.Add(DialogUi.Label(UiText.Get("StartTime"), 11, true)); start.Children.Add(_time);
+        end.Children.Add(DialogUi.Label(UiText.Get("EndTime"), 11, true)); end.Children.Add(_endTime);
+        Grid.SetColumn(end, 1); times.Children.Add(start); times.Children.Add(end); Children.Add(times);
         Children.Add(DialogUi.Label(UiText.Get("ScheduleUrls"), 11, true));
         _links = DialogUi.Input(multiLine: true); _links.MinHeight = 96; Children.Add(_links);
         Children.Add(DialogUi.Label(UiText.Get("ScheduleHint"), 10));
     }
 
-    public (string[] Links, DateTimeOffset Time) ReadSchedule()
+    public (string[] Links, DateTimeOffset Time, DateTimeOffset? End) ReadSchedule()
     {
         if (!DownloadManager.TryParseUrlList(_links.Text, out var links))
             throw new InvalidOperationException(UiText.Get("LinkInstructions"));
-        return (links, DialogUi.ParseSchedule(_date, _time)!.Value);
+        var start = DialogUi.ParseSchedule(_date, _time)!.Value;
+        if (string.IsNullOrWhiteSpace(_endTime.Text)) return (links, start, null);
+        if (!TimeOnly.TryParseExact(DialogUi.NormalizeDigits(_endTime.Text.Trim()), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end))
+            throw new InvalidOperationException(UiText.Get("TimeFormat"));
+        var local = start.LocalDateTime.Date + end.ToTimeSpan();
+        if (local == start.LocalDateTime) throw new InvalidOperationException(UiText.Get("EndEqualsStart"));
+        if (local < start.LocalDateTime) local = local.AddDays(1);
+        return (links, start, new DateTimeOffset(local));
     }
 
-    public void ClearLinks() => _links.Clear();
+
 }
 
 internal sealed class SchedulerWindow : Window
 {
     private readonly ScheduleEditor _editor = new();
     public string[] Links { get; private set; } = [];
+    public DateTimeOffset? ScheduledUntil { get; private set; }
     public DateTimeOffset ScheduledAt { get; private set; }
 
     public SchedulerWindow(Window owner) : base()
@@ -216,7 +237,7 @@ internal sealed class SchedulerWindow : Window
     {
         try
         {
-            (Links, ScheduledAt) = _editor.ReadSchedule();
+            (Links, ScheduledAt, ScheduledUntil) = _editor.ReadSchedule();
             DialogResult = true; Close();
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -244,7 +265,7 @@ internal sealed class SettingsWindow : Window
     private readonly ComboBox _defaultConnections;
     private readonly Dictionary<string, Button> _navigationButtons = new(StringComparer.Ordinal);
     private string _currentPage = "";
-    private readonly string[] _pages = ["General", "Download", "Scheduler", "Network", "Appearance", "Advanced"];
+    private readonly string[] _pages = ["General", "Download", "Network", "Appearance", "Advanced"];
 
     public int MinimumLevel => (int)_min.Value;
     public int MaximumLevel => (int)_max.Value;
@@ -260,7 +281,7 @@ internal sealed class SettingsWindow : Window
     public string AccelerationPreset => _accelerationPreset.SelectedIndex switch { 0 => "stable", 2 => "turbo", _ => "balanced" };
     public int DefaultConnections => _defaultConnections.SelectedIndex;
 
-    private readonly StackPanel _schedulePage = new() { FlowDirection = DialogUi.ContentDirection };
+
 
     public SettingsWindow(Window owner, DownloadManager manager) : base()
     {
@@ -300,7 +321,7 @@ internal sealed class SettingsWindow : Window
         Grid.SetRow(pageHost, 0); Grid.SetColumn(pageHost, 1); layout.Children.Add(pageHost);
         foreach (var name in _pages)
         {
-            var key = name switch { "General" => "General", "Download" => "Download", "Scheduler" => "Scheduler", "Network" => "Network", "Appearance" => "Appearance", _ => "Advanced" };
+            var key = name switch { "General" => "General", "Download" => "Download", "Network" => "Network", "Appearance" => "Appearance", _ => "Advanced" };
             var button = new Button { Content = UiText.Get(key), Style = (Style)Application.Current.FindResource("DialogActionButtonStyle"), Height = 34, Margin = new Thickness(4, 2, 4, 2), Padding = new Thickness(10, 4, 10, 4), HorizontalContentAlignment = HorizontalAlignment.Left, Background = DialogUi.Brush("CardBg"), Foreground = DialogUi.Brush("TextPrimary"), BorderBrush = DialogUi.Brush("BorderColor"), BorderThickness = new Thickness(1), Cursor = System.Windows.Input.Cursors.Hand, FlowDirection = DialogUi.ContentDirection };
             button.Click += (_, _) => ShowPage(name);
             button.MouseEnter += (_, _) => { if (_currentPage != name) { button.Background = DialogUi.Brush("SidebarSelected"); button.Foreground = DialogUi.Brush("TextOnDark"); button.BorderBrush = DialogUi.Brush("SidebarSelected"); } };
@@ -309,22 +330,6 @@ internal sealed class SettingsWindow : Window
             button.PreviewMouseUp += (_, _) => { if (button.IsMouseOver) { button.Background = DialogUi.Brush("SidebarSelected"); button.Foreground = DialogUi.Brush("TextOnDark"); } };
             _navigationButtons[name] = button; nav.Children.Add(button);
         }
-        var editor = new ScheduleEditor();
-        var result = DialogUi.Label("");
-        var save = DialogUi.Button(UiText.Get("SaveSchedule"), (_, _) =>
-        {
-            try
-            {
-                var (links, time) = editor.ReadSchedule();
-                var count = manager.AddUrls(links, time);
-                result.Text = count == 0 ? UiText.Get("Duplicate") : UiText.Format("ScheduledAt", time.ToString("g", UiText.CultureInfoForUi()));
-                if (count > 0) editor.ClearLinks();
-            }
-            catch (Exception ex) { result.Text = ex.Message; }
-        }, true);
-        _schedulePage.Children.Add(editor);
-        _schedulePage.Children.Add(save);
-        _schedulePage.Children.Add(result);
         ShowPage("General"); Content = DialogUi.Surface(this, root);
     }
 
@@ -352,7 +357,6 @@ internal sealed class SettingsWindow : Window
             case "Network": AddSlider(UiText.Get("SpeedLimit"), _speed, _speedValue); _page.Children.Add(DialogUi.Label(UiText.Get("SpeedLimitHint"), 10)); break;
             case "Appearance":
                 _page.Children.Add(DialogUi.Label(UiText.Get("Language"), 11, true)); DetachFromParent(_language); _page.Children.Add(_language); _page.Children.Add(DialogUi.Label(UiText.Get("Theme"), 11, true)); DetachFromParent(_theme); _page.Children.Add(_theme); break;
-            case "Scheduler": _page.Children.Add(_schedulePage); break;
             default:
                 _hash.Content = WrappedCheckLabel(UiText.Get("CalculateHash")); _hash.HorizontalAlignment = HorizontalAlignment.Stretch; _hash.Foreground = DialogUi.Brush("TextPrimary"); DetachFromParent(_hash); _page.Children.Add(_hash); _page.Children.Add(DialogUi.Label(UiText.Get("HashHint"), 10)); _page.Children.Add(DialogUi.Label(UiText.Get("QueueSavedEncrypted"), 10)); _page.Children.Add(DialogUi.Label(UiText.Get("NoTelemetry"), 10)); break;
         }

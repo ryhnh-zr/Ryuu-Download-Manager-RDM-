@@ -243,6 +243,7 @@ public sealed class DownloadManager
     public int ProcessScheduledJobs()
     {
         var now = DateTimeOffset.UtcNow;
+        foreach (var job in Jobs.Where(j => j.ScheduledUntil <= now && j.Status is (DownloadStatus.Scheduled or DownloadStatus.Queued or DownloadStatus.Downloading)).ToArray()) Pause(job);
         var due = Jobs.Where(j => j.Status == DownloadStatus.Scheduled && (j.ScheduledAt is null || j.ScheduledAt.Value <= now)).ToArray();
         foreach (var job in due)
         {
@@ -398,9 +399,11 @@ public sealed class DownloadManager
         return item;
     }
 
-    public int AddUrls(IEnumerable<string> urls, DateTimeOffset? scheduledAt = null, string? folder = null, bool rememberFolder = true)
+    public int AddUrls(IEnumerable<string> urls, DateTimeOffset? scheduledAt = null, string? folder = null, bool rememberFolder = true, DateTimeOffset? scheduledUntil = null, string? expectedSha256 = null)
     {
         var validated = new List<Uri>();
+        if (expectedSha256 != null && (expectedSha256.Length != 64 || !expectedSha256.All(Uri.IsHexDigit)))
+            throw new ArgumentException(UiText.Get("HashFormat"));
         var seen = Jobs.Where(j => j.Status != DownloadStatus.Completed).Select(j => j.Url).ToHashSet(StringComparer.Ordinal);
         foreach (var raw in urls)
         {
@@ -412,6 +415,7 @@ public sealed class DownloadManager
             if (seen.Add(uri.AbsoluteUri)) validated.Add(uri);
         }
         if (Jobs.Count + validated.Count > MaxQueueItems) throw new InvalidOperationException($"صف بیش از {MaxQueueItems} مورد نمی‌تواند داشته باشد.");
+        if (scheduledUntil.HasValue && (!scheduledAt.HasValue || scheduledUntil <= scheduledAt)) throw new ArgumentException(UiText.Get("EndEqualsStart"));
         var schedule = scheduledAt?.ToUniversalTime();
         bool startLater = schedule is DateTimeOffset future && future > DateTimeOffset.UtcNow;
         foreach (var uri in validated)
@@ -422,6 +426,8 @@ public sealed class DownloadManager
                 FileName = SafeFileName(null, uri),
                 Status = startLater ? DownloadStatus.Scheduled : DownloadStatus.Queued,
                 ScheduledAt = startLater ? schedule : null,
+                ScheduledUntil = scheduledUntil?.ToUniversalTime(),
+                ExpectedSha256 = expectedSha256,
                 RequestedConnections = DefaultConnections,
                 RememberFolder = rememberFolder,
                 OutputDirectory = folder ?? string.Empty
@@ -475,6 +481,7 @@ public sealed class DownloadManager
             try { await previous; } catch { }
         }
         if (_isClosing || job.Status == DownloadStatus.Completed) return;
+        if (job.ScheduledUntil <= DateTimeOffset.UtcNow) job.ScheduledUntil = null; // Explicit resume after the previous window.
         job.Error = "";
         if (job.ScheduledAt is DateTimeOffset future && future > DateTimeOffset.UtcNow)
             job.Status = DownloadStatus.Scheduled;
@@ -560,6 +567,12 @@ public sealed class DownloadManager
         if (_isClosing) return;
         if (_tasks.TryGetValue(job.Id, out var existing) && !existing.IsCompleted) return;
         var cts = new CancellationTokenSource();
+        if (job.ScheduledUntil is DateTimeOffset deadline)
+        {
+            var remaining = deadline - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero) { cts.Dispose(); Pause(job); return; }
+            if (remaining.TotalMilliseconds <= uint.MaxValue - 1) cts.CancelAfter(remaining);
+        }
         _cancellations[job.Id] = cts;
         var task = Task.Run(() => RunJobAsync(job, cts.Token));
         _tasks[job.Id] = task;
@@ -572,14 +585,13 @@ public sealed class DownloadManager
         {
             await _slots.AcquireAsync(job, token);
             acquired = true;
-            if (token.IsCancellationRequested) return;
+            token.ThrowIfCancellationRequested();
             job.Status = DownloadStatus.Downloading;
             job.Error = "";
             job.SpeedBytesPerSecond = 0;
             _speedSamples[job.Id] = new SpeedSample();
             SaveState();
-            await DownloadAsync(job, token);
-            token.ThrowIfCancellationRequested();
+            await DownloadAsync(job, token); // A published file must retain completed status even at the deadline.
             Remember(job, DateTimeOffset.Now);
             job.Status = DownloadStatus.Completed;
             job.Progress = 100;
@@ -989,31 +1001,42 @@ public sealed class DownloadManager
         string dir = PartDirectory(job);
         string temp = Path.Combine(destinationFolder, $".aria-{job.Id}.tmp");
         if (File.Exists(temp)) File.Delete(temp);
-        string levelDirectory = job.SegmentCount > 1 ? LevelDirectory(job, job.SegmentCount) : job.CurrentLevel > 1 ? LevelDirectory(job, job.CurrentLevel) : "";
-        var segments = Directory.Exists(levelDirectory)
-            ? Directory.GetFiles(levelDirectory, "seg-*.part").OrderBy(path => int.Parse(Regex.Match(Path.GetFileName(path), @"\d+").Value, CultureInfo.InvariantCulture)).ToArray()
-            : [];
-        if (segments.Length > 0)
+        string destination;
+        try
         {
-            await using var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            foreach (var segment in segments)
+            string levelDirectory = job.SegmentCount > 1 ? LevelDirectory(job, job.SegmentCount) : job.CurrentLevel > 1 ? LevelDirectory(job, job.CurrentLevel) : "";
+            var segments = Directory.Exists(levelDirectory)
+                ? Directory.GetFiles(levelDirectory, "seg-*.part").OrderBy(path => int.Parse(Regex.Match(Path.GetFileName(path), @"\d+").Value, CultureInfo.InvariantCulture)).ToArray()
+                : [];
+            if (segments.Length > 0)
             {
-                token.ThrowIfCancellationRequested();
-                await using var input = new FileStream(segment, FileMode.Open, FileAccess.Read, FileShare.Read, 256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await input.CopyToAsync(output, token);
+                await using var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                foreach (var segment in segments)
+                {
+                    token.ThrowIfCancellationRequested();
+                    await using var input = new FileStream(segment, FileMode.Open, FileAccess.Read, FileShare.Read, 256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                    await input.CopyToAsync(output, token);
+                }
+                await output.FlushAsync(token);
             }
-            await output.FlushAsync(token);
+            else
+            {
+                string single = Path.Combine(dir, "single.part");
+                if (!File.Exists(single)) throw new IOException("فایل موقت دانلود پیدا نشد.");
+                File.Copy(single, temp, false);
+            }
+            token.ThrowIfCancellationRequested();
+            if (job.TotalBytes > 0 && new FileInfo(temp).Length != job.TotalBytes) { File.Delete(temp); throw new IOException("اندازه فایل نهایی صحیح نیست."); }
+            job.Sha256 = CalculateSha256 || job.ExpectedSha256 != null ? await ComputeSha256Async(temp, token) : "";
+            if (job.ExpectedSha256 != null && !string.Equals(job.ExpectedSha256, job.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(temp);
+                throw new InvalidDataException(UiText.Get("HashMismatch"));
+            }
+            token.ThrowIfCancellationRequested();
+            destination = MoveToUniquePath(temp, destinationFolder, job.FileName);
         }
-        else
-        {
-            string single = Path.Combine(dir, "single.part");
-            if (!File.Exists(single)) throw new IOException("فایل موقت دانلود پیدا نشد.");
-            File.Copy(single, temp, false);
-        }
-        token.ThrowIfCancellationRequested();
-        if (job.TotalBytes > 0 && new FileInfo(temp).Length != job.TotalBytes) { File.Delete(temp); throw new IOException("اندازه فایل نهایی صحیح نیست."); }
-        job.Sha256 = CalculateSha256 ? await ComputeSha256Async(temp, token) : "";
-        string destination = MoveToUniquePath(temp, destinationFolder, job.FileName);
+        finally { if (File.Exists(temp)) File.Delete(temp); }
         MarkInternetZone(destination);
         job.FileName = Path.GetFileName(destination);
         job.OutputPath = destination;

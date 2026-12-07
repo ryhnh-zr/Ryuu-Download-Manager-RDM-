@@ -184,6 +184,22 @@ internal static class Program
         try
         {
             settings.Show();
+            var navigate = settingsType.GetMethod("ShowPage", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            navigate.Invoke(settings, ["Scheduler"]);
+            settings.UpdateLayout();
+            var date = FindVisualChildren<DatePicker>(settings).Single();
+            var inputs = FindVisualChildren<TextBox>(settings).ToArray();
+            var linkBox = inputs.Single(box => box.AcceptsReturn);
+            var timeBox = inputs.Single(box => box.Text.Contains(':') && !box.AcceptsReturn);
+            var testUrl = "https://example.test/" + Guid.NewGuid().ToString("N") + ".bin";
+            date.SelectedDate = DateTime.Today.AddDays(2);
+            timeBox.Text = "13:45"; linkBox.Text = testUrl;
+            navigate.Invoke(settings, ["General"]); navigate.Invoke(settings, ["Scheduler"]); settings.UpdateLayout();
+            Require(linkBox.Text == testUrl, "schedule draft survives switching settings pages");
+            FindVisualChildren<Button>(settings).Single(b => Equals(b.Content, UiText.Get("SaveSchedule"))).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var planned = manager.Jobs.Single(j => j.Url == testUrl);
+            Require(planned.Status == DownloadStatus.Scheduled && planned.ScheduledAt?.LocalDateTime == DateTime.Today.AddDays(2).AddHours(13).AddMinutes(45) && linkBox.Text == "", "settings editor queues the download for the selected local date and time");
+            manager.RemoveAsync(planned).GetAwaiter().GetResult();
             settings.UpdateLayout();
             settingsType.GetMethod("ShowPage", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(settings, ["Advanced"]);
             settings.UpdateLayout();

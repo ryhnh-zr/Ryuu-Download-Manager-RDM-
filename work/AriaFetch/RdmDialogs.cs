@@ -167,13 +167,37 @@ internal sealed class AddLinksDialog : Window
     }
 }
 
-internal sealed class SchedulerWindow : Window
+internal sealed class ScheduleEditor : StackPanel
 {
     private readonly TextBox _links;
     private readonly TextBox _time;
     private readonly DatePicker _date;
-    private readonly CheckBox _enabled;
-    public string[] Links => _links.Text.Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    public ScheduleEditor()
+    {
+        FlowDirection = DialogUi.ContentDirection;
+        Children.Add(DialogUi.Label(UiText.Get("Date"), 11, true));
+        _date = new DatePicker { SelectedDate = DateTime.Today.AddDays(1), Height = 34, Background = DialogUi.Brush("InputBg"), Foreground = DialogUi.Brush("TextPrimary"), BorderBrush = DialogUi.Brush("BorderColor"), Language = System.Windows.Markup.XmlLanguage.GetLanguage(UiText.CultureInfoForUi().IetfLanguageTag), FlowDirection = FlowDirection.LeftToRight }; Children.Add(_date);
+        Children.Add(DialogUi.Label(UiText.Get("Time"), 11, true)); _time = DialogUi.Input(DateTime.Now.AddMinutes(5).ToString("HH:mm", CultureInfo.InvariantCulture)); _time.Height = 34; _time.TextAlignment = TextAlignment.Center; Children.Add(_time);
+        Children.Add(DialogUi.Label(UiText.Get("ScheduleUrls"), 11, true));
+        _links = DialogUi.Input(multiLine: true); _links.MinHeight = 96; Children.Add(_links);
+        Children.Add(DialogUi.Label(UiText.Get("ScheduleHint"), 10));
+    }
+
+    public (string[] Links, DateTimeOffset Time) ReadSchedule()
+    {
+        if (!DownloadManager.TryParseUrlList(_links.Text, out var links))
+            throw new InvalidOperationException(UiText.Get("LinkInstructions"));
+        return (links, DialogUi.ParseSchedule(_date, _time)!.Value);
+    }
+
+    public void ClearLinks() => _links.Clear();
+}
+
+internal sealed class SchedulerWindow : Window
+{
+    private readonly ScheduleEditor _editor = new();
+    public string[] Links { get; private set; } = [];
     public DateTimeOffset ScheduledAt { get; private set; }
 
     public SchedulerWindow(Window owner) : base()
@@ -184,14 +208,7 @@ internal sealed class SchedulerWindow : Window
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = UiText.IsRightToLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right, FlowDirection = DialogUi.ContentDirection, Margin = new Thickness(0, 11, 0, 0) }; DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
         footer.Children.Add(DialogUi.Button(UiText.Get("Cancel"), (_, _) => { DialogResult = false; Close(); }));
         footer.Children.Add(DialogUi.Button(UiText.Get("SaveSchedule"), Save_Click, true));
-        var body = new StackPanel { FlowDirection = DialogUi.ContentDirection }; root.Children.Add(body);
-        _enabled = new CheckBox { Content = UiText.Get("EnableSchedule"), IsChecked = true, FontWeight = FontWeights.Bold, Foreground = DialogUi.Brush("TextPrimary"), FlowDirection = DialogUi.ContentDirection, Margin = new Thickness(0, 0, 0, 8) }; body.Children.Add(_enabled);
-        body.Children.Add(DialogUi.Label(UiText.Get("Date"), 11, true));
-        _date = new DatePicker { SelectedDate = DateTime.Today.AddDays(1), Height = 34, Background = DialogUi.Brush("InputBg"), Foreground = DialogUi.Brush("TextPrimary"), BorderBrush = DialogUi.Brush("BorderColor"), Language = System.Windows.Markup.XmlLanguage.GetLanguage(UiText.CultureInfoForUi().IetfLanguageTag), FlowDirection = FlowDirection.LeftToRight }; body.Children.Add(_date);
-        body.Children.Add(DialogUi.Label(UiText.Get("Time"), 11, true)); _time = DialogUi.Input(DateTime.Now.AddMinutes(5).ToString("HH:mm", CultureInfo.InvariantCulture)); _time.Height = 34; _time.TextAlignment = TextAlignment.Center; body.Children.Add(_time);
-        body.Children.Add(DialogUi.Label(UiText.Get("ScheduleUrls"), 11, true));
-        _links = DialogUi.Input(multiLine: true); _links.MinHeight = 96; body.Children.Add(_links);
-        body.Children.Add(DialogUi.Label(UiText.Get("ScheduleHint"), 10));
+        root.Children.Add(_editor);
         Content = DialogUi.Surface(this, root);
     }
 
@@ -199,9 +216,7 @@ internal sealed class SchedulerWindow : Window
     {
         try
         {
-            if (_enabled.IsChecked != true) throw new InvalidOperationException(UiText.Get("FutureTimeRequired"));
-            if (Links.Length == 0) throw new InvalidOperationException(UiText.Get("NoLinks"));
-            ScheduledAt = DialogUi.ParseSchedule(_date, _time)!.Value;
+            (Links, ScheduledAt) = _editor.ReadSchedule();
             DialogResult = true; Close();
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -244,6 +259,8 @@ internal sealed class SettingsWindow : Window
     public int RetryAttempts => _retryAttempts.SelectedIndex + 1;
     public string AccelerationPreset => _accelerationPreset.SelectedIndex switch { 0 => "stable", 2 => "turbo", _ => "balanced" };
     public int DefaultConnections => _defaultConnections.SelectedIndex;
+
+    private readonly StackPanel _schedulePage = new() { FlowDirection = DialogUi.ContentDirection };
 
     public SettingsWindow(Window owner, DownloadManager manager) : base()
     {
@@ -292,6 +309,22 @@ internal sealed class SettingsWindow : Window
             button.PreviewMouseUp += (_, _) => { if (button.IsMouseOver) { button.Background = DialogUi.Brush("SidebarSelected"); button.Foreground = DialogUi.Brush("TextOnDark"); } };
             _navigationButtons[name] = button; nav.Children.Add(button);
         }
+        var editor = new ScheduleEditor();
+        var result = DialogUi.Label("");
+        var save = DialogUi.Button(UiText.Get("SaveSchedule"), (_, _) =>
+        {
+            try
+            {
+                var (links, time) = editor.ReadSchedule();
+                var count = manager.AddUrls(links, time);
+                result.Text = count == 0 ? UiText.Get("Duplicate") : UiText.Format("ScheduledAt", time.ToString("g", UiText.CultureInfoForUi()));
+                if (count > 0) editor.ClearLinks();
+            }
+            catch (Exception ex) { result.Text = ex.Message; }
+        }, true);
+        _schedulePage.Children.Add(editor);
+        _schedulePage.Children.Add(save);
+        _schedulePage.Children.Add(result);
         ShowPage("General"); Content = DialogUi.Surface(this, root);
     }
 
@@ -319,7 +352,7 @@ internal sealed class SettingsWindow : Window
             case "Network": AddSlider(UiText.Get("SpeedLimit"), _speed, _speedValue); _page.Children.Add(DialogUi.Label(UiText.Get("SpeedLimitHint"), 10)); break;
             case "Appearance":
                 _page.Children.Add(DialogUi.Label(UiText.Get("Language"), 11, true)); DetachFromParent(_language); _page.Children.Add(_language); _page.Children.Add(DialogUi.Label(UiText.Get("Theme"), 11, true)); DetachFromParent(_theme); _page.Children.Add(_theme); break;
-            case "Scheduler": _page.Children.Add(DialogUi.Label(UiText.Get("ScheduleHint"), 12)); break;
+            case "Scheduler": _page.Children.Add(_schedulePage); break;
             default:
                 _hash.Content = WrappedCheckLabel(UiText.Get("CalculateHash")); _hash.HorizontalAlignment = HorizontalAlignment.Stretch; _hash.Foreground = DialogUi.Brush("TextPrimary"); DetachFromParent(_hash); _page.Children.Add(_hash); _page.Children.Add(DialogUi.Label(UiText.Get("HashHint"), 10)); _page.Children.Add(DialogUi.Label(UiText.Get("QueueSavedEncrypted"), 10)); _page.Children.Add(DialogUi.Label(UiText.Get("NoTelemetry"), 10)); break;
         }

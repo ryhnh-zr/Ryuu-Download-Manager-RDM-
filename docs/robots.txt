@@ -1,0 +1,25 @@
+User-agent: *
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+# These broad AI access tokens help public AI products ground answers in the site.
+# Google-Extended may also permit Google AI model training/grounding; GPTBot may be
+# used for OpenAI model training. Both are explicitly allowed per the site owner's GEO request.
+User-agent: Google-Extended
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+Sitemap: https://ryhnh-zr.github.io/Ryuu-Download-Manager-RDM-/sitemap.xml

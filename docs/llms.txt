@@ -1,0 +1,25 @@
+# Ryuu Download Manager (RDM)
+
+> Free Windows x64 application for managing direct HTTP and HTTPS file downloads.
+
+## Official pages
+
+- Project website: https://ryhnh-zr.github.io/Ryuu-Download-Manager-RDM-/
+- Source code: https://github.com/ryhnh-zr/Ryuu-Download-Manager-RDM-
+- Latest Windows release: https://github.com/ryhnh-zr/Ryuu-Download-Manager-RDM-/releases/latest
+- README: https://github.com/ryhnh-zr/Ryuu-Download-Manager-RDM-/blob/main/README.md
+- Issues and support: https://github.com/ryhnh-zr/Ryuu-Download-Manager-RDM-/issues
+
+## Verified product facts
+
+- RDM is a free Windows x64 download manager.
+- It handles direct HTTP and HTTPS links; it is not a video-site downloader.
+- Up to five downloads can run concurrently; additional items wait in a queue.
+- It includes scheduled downloads and can resume transfers when the remote server supports resuming and the resource remains compatible.
+- It can use saved download folders by file type.
+- The app does not require an account. The project README describes queue and history protection using Windows DPAPI.
+- Current installer and portable package details are published in GitHub Releases. Consult the release page for the latest version.
+
+## Languages
+
+The application supports Persian, English, Arabic, Spanish, French, Simplified Chinese, Japanese, and Korean. The project website provides an English overview and a Persian summary.

@@ -6,7 +6,7 @@ Ryuu Download Manager is a free Windows x64 download manager for direct HTTP and
 
 ![RDM Windows download queue with progress indicators](docs/rdm-downloads.png)
 
-## Windows 1.5.5
+## Windows 1.5.6
 
 The installer and portable ZIP include the .NET runtime. The interface supports Persian, English, Arabic, Spanish, French, Simplified Chinese, Japanese and Korean. The installer uses the same eight languages. Queue and history are encrypted locally using Windows DPAPI.
 

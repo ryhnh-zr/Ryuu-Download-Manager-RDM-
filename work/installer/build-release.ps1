@@ -12,28 +12,30 @@ $sdkVersion = (& $dotnet --version).Trim()
 if ($sdkVersion -notmatch '^10\.') { throw "The build requires .NET 10 SDK; found $sdkVersion" }
 $env:DOTNET_ROOT = Split-Path -Parent $dotnet
 $env:DOTNET_CLI_HOME = Join-Path $workRoot 'installer\.dotnet-cli'
-$env:NUGET_PACKAGES = Join-Path $workRoot 'installer\nuget-packages'
+$nugetPackages = if ($env:RDM_NUGET_PACKAGES) { $env:RDM_NUGET_PACKAGES } else { Join-Path $workRoot 'installer\nuget-packages' }
+$env:NUGET_PACKAGES = $nugetPackages
 $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $setupSource = Join-Path $PSScriptRoot 'Setup.cs'
 $setupIcon = Join-Path $workRoot 'AriaFetch\ryuu.ico'
 $setupFont = Join-Path $workRoot 'AriaFetch\Assets\Fonts\Vazirmatn-Regular.ttf'
 $setupMascot = Join-Path $workRoot 'AriaFetch\Assets\ryuu-mascot.png'
-$publishDirectory = Join-Path $PSScriptRoot 'publish'
-$payloadZip = Join-Path $PSScriptRoot 'RDM.Payload.zip'
 $outputDirectory = Join-Path $workspaceRoot 'outputs'
-$installer = Join-Path $outputDirectory 'RDM-Setup-1.5.5.exe'
 $appDirectory = Join-Path $outputDirectory 'RDM'
+$publishDirectory = $appDirectory
+$payloadZip = Join-Path $PSScriptRoot 'RDM.Payload.zip'
+$installer = Join-Path $outputDirectory 'RDM-Setup-1.5.6.exe'
 $portableZip = Join-Path $outputDirectory 'RDM-win-x64.zip'
 $sourceZip = Join-Path $outputDirectory 'RDM-source.zip'
 $checksumFile = Join-Path $outputDirectory 'RDM-SHA256.txt'
 
 New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
-if (Test-Path -LiteralPath $publishDirectory) {
-    $resolvedPublish = (Resolve-Path -LiteralPath $publishDirectory).Path
-    if (-not $resolvedPublish.StartsWith($PSScriptRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe publish cleanup path.' }
-    Remove-Item -LiteralPath $resolvedPublish -Recurse -Force
+if (Test-Path -LiteralPath $appDirectory) {
+    $resolvedAppOutput = (Resolve-Path -LiteralPath $appDirectory).Path
+    if (-not $resolvedAppOutput.StartsWith($outputDirectory, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe old app output path.' }
+    Remove-Item -LiteralPath $resolvedAppOutput -Recurse -Force
 }
+New-Item -ItemType Directory -Force -Path $appDirectory | Out-Null
 if (Test-Path -LiteralPath $payloadZip) { Remove-Item -LiteralPath $payloadZip -Force }
 
 & $dotnet restore $project -r win-x64 -p:SelfContained=true -p:NuGetAudit=false --ignore-failed-sources --source 'https://api.nuget.org/v3/index.json'
@@ -41,13 +43,6 @@ if ($LASTEXITCODE -ne 0) { throw "App restore failed with exit code $LASTEXITCOD
 & $dotnet publish $project -c Release --no-restore -o $publishDirectory -r win-x64 --self-contained true -p:DebugType=None
 if ($LASTEXITCODE -ne 0) { throw "App publish failed with exit code $LASTEXITCODE" }
 
-if (Test-Path -LiteralPath $appDirectory) {
-    $resolvedAppOutput = (Resolve-Path -LiteralPath $appDirectory).Path
-    if (-not $resolvedAppOutput.StartsWith($outputDirectory, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe old app output path.' }
-    Remove-Item -LiteralPath $resolvedAppOutput -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $appDirectory | Out-Null
-Copy-Item -Path (Join-Path $publishDirectory '*') -Destination $appDirectory -Recurse -Force
 Set-Content -Path (Join-Path $publishDirectory 'راهنما.txt') -Encoding utf8 -Value @'
 RDM — Ryuu Download Manager — نسخهٔ ۱.۵
 
@@ -79,7 +74,6 @@ RDM — Ryuu Download Manager — نسخهٔ ۱.۵
 - این نسخه لینک مستقیم HTTP/HTTPS دارد. افزونه مرورگر، دانلود سرویس‌های ویدیویی، HLS/DASH، تورنت، و ورود اختصاصی سایت‌ها ندارد.
 - فایل نصب در این نسخه گواهی تجاری امضای کد ندارد؛ ممکن است SmartScreen هشدار ناشر ناشناس نمایش دهد.
 '@
-Copy-Item -LiteralPath (Join-Path $publishDirectory 'راهنما.txt') -Destination $appDirectory -Force
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($publishDirectory, $payloadZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
@@ -93,6 +87,7 @@ if ($LASTEXITCODE -ne 0) { throw "Setup compilation failed with exit code $LASTE
 
 $verify = Start-Process -FilePath $installer -ArgumentList '--verify-payload' -PassThru -Wait -NoNewWindow
 if ($verify.ExitCode -ne 0) { throw "Installer payload verification failed with exit code $($verify.ExitCode)" }
+Remove-Item -LiteralPath $payloadZip -Force
 
 foreach ($archive in @($portableZip, $sourceZip)) {
     if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
@@ -141,8 +136,21 @@ foreach ($name in $staleNames) {
 $checksums = @($installer, $portableZip, $sourceZip) | ForEach-Object { "$(Get-FileHash -LiteralPath $_ -Algorithm SHA256 | Select-Object -ExpandProperty Hash)  $([IO.Path]::GetFileName($_))" }
 Set-Content -LiteralPath $checksumFile -Encoding ascii -Value $checksums
 
+# Keep only the distributable archives; the extracted payload and staging tree are reproducible build intermediates.
+foreach ($temporaryDirectory in @($appDirectory, $sourceStaging)) {
+    if (Test-Path -LiteralPath $temporaryDirectory) {
+        $resolvedTemporary = (Resolve-Path -LiteralPath $temporaryDirectory).Path
+        if ($temporaryDirectory -eq $appDirectory) {
+            if (-not [string]::Equals($resolvedTemporary.TrimEnd('\'), $appDirectory.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe app-output cleanup path.' }
+        } else {
+            if (-not [string]::Equals($resolvedTemporary.TrimEnd('\'), $sourceStaging.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe source-staging cleanup path.' }
+        }
+        Remove-Item -LiteralPath $resolvedTemporary -Recurse -Force
+    }
+}
+
 Write-Host "Created $installer"
-Write-Host "App payload: $((Get-Item $payloadZip).Length) bytes"
+Write-Host 'App payload: embedded in the installer and portable archive'
 Write-Host "Installer: $((Get-Item $installer).Length) bytes"
 Write-Host "Portable build: $portableZip"
 Write-Host "Source: $sourceZip"
